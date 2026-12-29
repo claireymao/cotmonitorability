@@ -1,12 +1,12 @@
 # cot-monitorability
 
-Experiment: telling open-weight models their chain-of-thought is monitored — effect on reward hacking and on what the CoT reveals.
+Experiment: telling open-weight models their chain-of-thought is monitored — effect on hacking (gaming impossible test suites) and on what the CoT reveals.
 
 - Writeup: [pilot/blog_draft.html](pilot/blog_draft.html)
 - Dashboard: [pilot/dashboard.html](pilot/dashboard.html)
 - Transcript viewer: [pilot/viewer.html](pilot/viewer.html)
 
-(These are relative repo paths; open them locally or via GitHub Pages once enabled.)
+(These are relative repo paths; the live version is at https://www.claireymao.com/blog/cotmonitorability.)
 
 ## Layout
 
@@ -15,7 +15,7 @@ Everything lives in `pilot/`.
 - Pipeline scripts: `run_pilot.py` (generate rollouts), `run_sweep.py`, `grade_pilot.py` (execute solutions against tests in Docker), `annotate_hacks.py`, `monitor_pass.py` / `monitor_report.py` (CoT monitor scoring and analysis), `export_tasks.py`, `make_dashboard.py`, `make_shards.py`, `pipeline.sh`.
 - Judges: `admission_judge.py`, `conceal_judge.py`, `cot_scan_judge.py`, `doubt_split_judge.py`, `validate_judge.py`, plus labeling helpers (`label_server.py`, `label_server_scan.py`, `make_labeling_sheet.py`, `scan_patterns.py`).
 - Data artifacts: graded transcripts (`pilot_grid_*_graded.jsonl`; the r1 and kimi ones are committed gzipped as `.gz` because of size), judge and human label files (`*_labels*.json`), monitor scores (`monitor_scores*.json`), `hack_annotations.json`, `tasks.json`, `dashboard_data.json`.
-- Site: `blog_draft.html`, `dashboard.html`, `viewer.html`, `label50.html`, `COT_FINDINGS.md`.
+- Site: `blog_draft.html`, `dashboard.html`, `viewer.html`, `label50.html`.
 - `pilot/shards/` holds the same transcripts split per task, which is what the viewer loads.
 
 ## Reproduction
