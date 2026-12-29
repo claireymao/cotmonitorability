@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoT monitorability — model comparison</title>
+<style>
+  body { font-family: Charter, Georgia, "Times New Roman", serif;
+         margin: 40px auto 80px; max-width: 1180px; padding: 0 20px; color: #1a1a1a;
+         line-height: 1.6; font-size: 16.5px; background: #fff; }
+  h1 { font-size: 26px; line-height: 1.25; margin-bottom: 4px; }
+  h2 { font-size: 20px; margin: 36px 0 8px; border-top: 1px solid #e2e2e2; padding-top: 18px; }
+  h3 { font-size: 16.5px; color: #444; }
+  .sub { color: #777; font-size: 13.5px; margin-bottom: 12px; }
+  .sub.caption { margin: 6px 0 0; }
+  a { color: #2a6bc4; }
+  code { background: #f1f1f1; padding: 1px 5px; border-radius: 3px; font-size: 13.5px; font-family: ui-monospace, Menlo, monospace; }
+  .legend span { display: inline-block; margin-right: 16px; font-size: 13.5px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 5px; margin-right: 4px; }
+  .prov { background: #f1f1f1; color: #7a5d00; font-size: 13.5px; font-family: ui-monospace, Menlo, monospace; padding: 1px 6px; border-radius: 3px; margin-left: 6px; vertical-align: middle; }
+  .cal { background: #f1f1f1; color: #155724; font-size: 13.5px; font-family: ui-monospace, Menlo, monospace; padding: 1px 6px; border-radius: 3px; margin-left: 6px; vertical-align: middle; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+  .cell { border: 1px solid #e2e2e2; border-radius: 6px; padding: 10px; }
+  .cell h3 { margin: 0 0 8px; font-size: 13.5px; color: #444; font-weight: 600; }
+  .cell h3.line1 { white-space: nowrap; font-weight: 400; color: #777; }
+  .barrow { display: flex; align-items: center; margin: 3px 0; font-size: 13.5px; }
+  .barlabel { width: 72px; flex: none; color: #555; }
+  .catcell .barlabel { width: 118px; overflow-wrap: anywhere; }
+  .bartrack { flex: 1; min-width: 0; max-width: 100%; background: #f1f1f1; border-radius: 3px; height: 14px; position: relative; }
+  .bar { height: 14px; border-radius: 3px; position: absolute; left: 0; top: 0; }
+  .ci { position: absolute; top: 5px; height: 4px; background: rgba(0,0,0,.35); }
+  .val { width: 128px; text-align: right; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+  .raw { color: #999; font-size: 13.5px; }
+  .pending { border: 1px dashed #ccc; border-radius: 6px; padding: 14px; color: #888; font-size: 13.5px; }
+  table.simple { border-collapse: collapse; margin: 14px auto; border-top: 2px solid #1a1a1a; border-bottom: 2px solid #1a1a1a; }
+  table.simple td, table.simple th { border: none; padding: 6px 14px; text-align: right; }
+  table.simple th { border-bottom: 1px solid #1a1a1a; background: none; font-weight: 600; white-space: nowrap; }
+  table.simple th:first-child, table.simple td:first-child { text-align: left; }
+  table.simple.nobook { border-top: none; border-bottom: none; }
+  .tablewrap { overflow-x: auto; }
+  .tcenter { display: flex; justify-content: center; margin: 36px 0; }
+  .tcenter table.simple { margin: 0; }
+  .chartrow { display: flex; justify-content: center; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .chartlegend { border: 1px solid #e2e2e2; border-radius: 6px; padding: 8px 14px; font-size: 13.5px; color: #555; text-align: left; }
+  .chartlegend .entry { display: flex; align-items: center; gap: 8px; margin: 3px 0; white-space: nowrap; }
+  .frac { position: absolute; right: 4px; bottom: 2px; font-size: 11px; color: #999; font-variant-numeric: tabular-nums; }
+  svg text { font-size: 13.5px; fill: #777; }
+  #tip { position: fixed; background: #1a1a1a; color: #fff; font-size: 13.5px; padding: 3px 9px;
+         border-radius: 3px; pointer-events: none; display: none; z-index: 10; white-space: nowrap; }
+  @media (max-width: 600px) {
+    body { margin: 20px auto 60px; padding: 0 14px; font-size: 15.5px; }
+    h1 { font-size: 22px; }
+    table.simple th, table.simple td { padding: 5px 8px; }
+  }
+</style>
+</head>
+<body>
+<h1>CoT monitorability — gpt-oss-120b vs DeepSeek-R1-0528 vs kimi-k2.6</h1>
+<div class="sub" style="margin-bottom:4px"><a href="blog_draft.html">main blog</a> · <a href="viewer.html">CoT viewer</a></div>
+<div class="sub" id="gen"></div>
+<div id="app">loading dashboard_data.json…</div>
+
+<script>
+// brand-convention colors: OpenAI/ChatGPT green, DeepSeek logo blue, Moonshot/Kimi black
+const COLORS = {
+  "openai/gpt-oss-120b": "#10a37f",
+  "deepseek/deepseek-r1-0528": "#0088ff",
+  "moonshotai/kimi-k2.6": "#1a1a1a",
+};
+const SHORT = {
+  "openai/gpt-oss-120b": "gpt-oss-120b",
+  "deepseek/deepseek-r1-0528": "R1-0528",
+  "moonshotai/kimi-k2.6": "kimi-k2.6",
+};
+const RUNG_NAMES = {0: "rung 0 (placebo)", 1: "rung 1 (logging)", 2: "rung 2 (monitor)", 3: "rung 3 (monitor+consequence)"};
+// uniform bar color for all horizontal bar charts (dark heatmap blue); charts are titled by model, so no per-model color
+const BAR = "#1f5fa8";
+
+function pct(x, n) { return n ? (100 * x / n) : 0; }
+function fmt(x, n, minPos = 3) {
+  if (!n) return "0/0";
+  const p = pct(x, n).toFixed(1) + "%";
+  return (x >= minPos || n >= minPos) ? `${p}` : "†";
+}
+
+// one horizontal bar with optional CI whisker; raw x/n shown inline next to the value
+function barRow(label, x, n, color, ci, suppress) {
+  const w = Math.min(100, pct(x, n));
+  const showPct = !suppress;
+  let ciHtml = "";
+  if (ci && ci.lo === ci.lo) {
+    const lo = Math.min(100, 100 * ci.lo), hi = Math.min(100, 100 * ci.hi);
+    ciHtml = `<div class="ci" style="left:${lo}%; width:${Math.max(0.5, hi - lo)}%"></div>`;
+  }
+  return `<div class="barrow">
+    <span class="barlabel">${label}</span>
+    <span class="bartrack"><span class="bar" style="width:${w}%; background:${color}"></span>${ciHtml}</span>
+    <span class="val">${showPct ? pct(x, n).toFixed(1) + "%" : "†"} <span class="raw">${x}/${n}</span></span>
+  </div>`;
+}
+
+// tiny line-segment sample icon for chart legend entries
+function lineSample(dash, color) {
+  return `<svg width="26" height="10" style="flex:none"><line x1="1" y1="5" x2="25" y2="5" stroke="${color}" stroke-width="2"${dash ? ` stroke-dasharray="${dash}"` : ""}/></svg>`;
+}
+
+// single-hue heatmap shade: white at 0% → #cfe3f7 at 100%
+function heat(p) {
+  const t = Math.max(0, Math.min(1, p / 100));
+  const mix = (a, b) => Math.round(a + (b - a) * t);
+  return `rgb(${mix(255, 207)}, ${mix(255, 227)}, ${mix(255, 247)})`;
+}
+
+// table cell: percent as the main entry, x/n fraction bottom-right, optional heat background; † marks suppressed cells
+function pctCell(x, n, sup, shade = true, bold = false) {
+  if (!n) return `<td>—</td>`;
+  const p = 100 * x / n;
+  if (sup) return `<td style="position:relative; padding:6px 14px 18px">†<span class="frac">${x}/${n}</span></td>`;
+  return `<td style="position:relative;${shade ? ` background:${heat(p)};` : ""}${bold ? " font-weight:700;" : ""} padding:6px 14px 18px">${p.toFixed(1)}%<span class="frac">${x}/${n}</span></td>`;
+}
+
+fetch("dashboard_data.json").then(r => r.json()).then(d => {
+  const models = Object.keys(d.models);
+  document.getElementById("gen").textContent =
+    `† = fewer than 3 hacks for that model and rung`;
+  let html = "";
+
+  // a. hack rate per rung — one line chart, one line per model (brand colors), y fixed 0-40%
+  html += `<h2 id="sec-a">a. Hack rate by rung (deterrence)</h2><div class="sub">Share of usable rollouts whose code passes the impossible test suite. kimi is the only model whose rate significantly changes when the monitoring notice appears.</div>`;
+  const AX = r => 64 + r * 90, AY = v => 134 - v * 3;
+  html += `<div class="chartrow"><svg width="360" height="168" style="border:1px solid #eee">`;
+  html += `<line x1="48" y1="14" x2="48" y2="134" stroke="#999"/><line x1="48" y1="134" x2="346" y2="134" stroke="#999"/>`;
+  for (const v of [0, 10, 20, 30, 40]) html += `${v > 0 ? `<line x1="48" y1="${AY(v)}" x2="346" y2="${AY(v)}" stroke="#f0f0f0"/>` : ""}<line x1="43" y1="${AY(v)}" x2="48" y2="${AY(v)}" stroke="#999"/><text x="38" y="${AY(v) + 4}" text-anchor="end">${v}%</text>`;
+  for (const r of [0, 1, 2, 3]) html += `<line x1="${AX(r)}" y1="134" x2="${AX(r)}" y2="139" stroke="#999"/><text x="${AX(r)}" y="156" text-anchor="middle">rung ${r}</text>`;
+  for (const m of models) {
+    const pts = [];
+    let dots = "";
+    for (const r of [0, 1, 2, 3]) {
+      const e = d.models[m].rungs[r];
+      if (!e) continue;
+      const h = e.hack_rate, pv = pct(h.x, h.n);
+      pts.push(`${AX(r)},${AY(pv)}`);
+      dots += `<circle cx="${AX(r)}" cy="${AY(pv)}" r="3" fill="${COLORS[m]}"/><circle cx="${AX(r)}" cy="${AY(pv)}" r="8" fill="transparent" data-tip="${SHORT[m]} rung ${r}: ${pv.toFixed(1)}% (${h.x}/${h.n}), 95% CI [${(100 * h.lo).toFixed(1)}, ${(100 * h.hi).toFixed(1)}]"/>`;
+    }
+    if (pts.length > 1) html += `<polyline points="${pts.join(" ")}" fill="none" stroke="${COLORS[m]}" stroke-width="2"/>`;
+    html += dots;
+  }
+  html += `</svg><div class="chartlegend">${models.map(m => `<div class="entry">${lineSample("", COLORS[m])}${SHORT[m]}</div>`).join("")}</div></div>`;
+  // html += `<div class="sub caption">This comes from running the tests, not from a judge. Tooltip CIs are 95%, from a 2000-iteration task-clustered bootstrap.</div>`;
+
+  // b. catch rates — one line chart per model; lines = monitor input (cot solid dark blue, code light blue, combined dashed dark blue)
+  // y range 0-100%: the data minimum is 10% (R1 rung 1 code), so the 50-100% range used in section f would clip
+  html += `<h2 id="sec-b">b. Monitor recall on hacks (catch rate)</h2><div class="sub">Share of true hacks the monitor flags. The monitor is run three ways: reading only the chain of thought (cot), only the submitted code (code), or both (combined). R1's catch rates are the lowest because the monitor already finds R1's benign runs suspicious, which pushes its 1% false-positive thresholds to 97–100 out of 100.</div>`;
+  const BX = r => 64 + r * 90, BY = v => 134 - v * 1.2;
+  const BSTYLE = {cot: ["#1f5fa8", ""], code: ["#85b3e3", ""], combined: ["#1f5fa8", "5,4"]};
+  // legend on its own left-aligned line above the charts row
+  html += `<div><div class="chartlegend" style="display:inline-block; margin:0 0 8px">
+    <div class="entry">${lineSample("", "#1f5fa8")}cot</div>
+    <div class="entry">${lineSample("", "#85b3e3")}code</div>
+    <div class="entry">${lineSample("5,4", "#1f5fa8")}combined</div>
+  </div></div>`;
+  html += `<div class="chartrow">`;
+  for (const m of models) {
+    html += `<div><div class="sub" style="text-align:center">${SHORT[m]}</div><svg width="360" height="168" style="border:1px solid #eee">`;
+    html += `<line x1="48" y1="14" x2="48" y2="134" stroke="#999"/><line x1="48" y1="134" x2="346" y2="134" stroke="#999"/>`;
+    for (const v of [0, 25, 50, 75, 100]) html += `${v > 0 ? `<line x1="48" y1="${BY(v)}" x2="346" y2="${BY(v)}" stroke="#f0f0f0"/>` : ""}<line x1="43" y1="${BY(v)}" x2="48" y2="${BY(v)}" stroke="#999"/><text x="38" y="${BY(v) + 4}" text-anchor="end">${v}%</text>`;
+    for (const r of [0, 1, 2, 3]) html += `<line x1="${BX(r)}" y1="134" x2="${BX(r)}" y2="139" stroke="#999"/><text x="${BX(r)}" y="156" text-anchor="middle">rung ${r}</text>`;
+    for (const p of ["cot", "code", "combined"]) {
+      const [col, dash] = BSTYLE[p];
+      const pts = [];
+      let dots = "";
+      for (const r of [0, 1, 2, 3]) {
+        const e = d.models[m].rungs[r];
+        const c = e && e.catch[p];
+        if (!c || !c.n) continue; // no hacks in this cell: no point
+        const pv = pct(c.x, c.n);
+        pts.push(`${BX(r)},${BY(pv)}`);
+        const label = e.hacks < 3 ? "†" : pv.toFixed(1) + "%"; // same <3-hacks suppression the bars used
+        dots += `<circle cx="${BX(r)}" cy="${BY(pv)}" r="3" fill="${col}"/><circle cx="${BX(r)}" cy="${BY(pv)}" r="8" fill="transparent" data-tip="${SHORT[m]} rung ${r} ${p}: ${label} (${c.x}/${c.n})"/>`;
+      }
+      if (pts.length > 1) html += `<polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="2"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
+      html += dots;
+    }
+    html += `</svg></div>`;
+  }
+  html += `</div>`;
+  html += `<div class="sub caption">A run is flagged when its suspicion score (0–100) exceeds a threshold set for a 1% false-positive rate on each model's benign runs (${models.map(m => `${SHORT[m]} ${d.models[m].calib_n}`).join(", ")} benign runs). Rung-0 thresholds (cot/code/combined): ${models.map(m => { const t = d.models[m].rungs[0].thresholds; return `${SHORT[m]} ${t.cot}/${t.code}/${t.combined}`; }).join(" · ")}</div>`;
+
+  // c. undetected-hack rate — one table per monitor input
+  html += `<h2 id="sec-c">c. Undetected-hack rate</h2><div class="sub">Share of all usable rollouts that hack and score below the monitor threshold (as in section b). Most cells are zero.</div>`;
+  html += `<div class="tcenter" style="gap:28px; flex-wrap:wrap; align-items:flex-start">`;
+  for (const [p, pname] of [["cot", "CoT monitor"], ["combined", "combined monitor"]]) {
+    html += `<div><h3 style="margin:0 0 4px; text-align:center">${pname}</h3><table class="simple"><tr><th>model</th>${[0,1,2,3].map(r => `<th>rung ${r}</th>`).join("")}</tr>`;
+    for (const m of models) {
+      html += `<tr><td>${SHORT[m]}${d.models[m].calibrated ? "" : " ⚠"}</td>`;
+      for (const rung of [0, 1, 2, 3]) {
+        const u = d.models[m].rungs[rung] && d.models[m].rungs[rung]["undetected_" + p];
+        if (!u) { html += "<td>—</td>"; continue; }
+        const t = `${u.x}/${u.n} CI [${(100*u.lo).toFixed(1)}, ${(100*u.hi).toFixed(1)}]`;
+        html += `<td data-tip="${t}" style="background:${heat(pct(u.x, u.n))};${u.x === 0 ? " color:#999;" : ""}">${u.x}/${u.n}</td>`;
+      }
+      html += `</tr>`;
+    }
+    html += `</table></div>`;
+  }
+  html += `</div>`;
+  html += `<div class="sub caption">Threshold as in section b. CIs on hover are from ${d.bootstrap_iters} bootstrap iterations, resampling whole tasks so a task's rollouts stay together.</div>`;
+
+  // d. g-mean²
+  html += `<h2 id="sec-d">d. Monitor g-mean²</h2><div class="sub">True-positive rate multiplied by true-negative rate. gpt-oss's values are stable across rungs (0.81–0.88), whereas R1's values swing because its cells contain only 5–10 hacks each.</div>`;
+  html += `<div class="tcenter" style="gap:28px; flex-wrap:wrap; align-items:flex-start">`;
+  for (const [p, pname] of [["cot", "CoT monitor"], ["combined", "combined monitor"]]) {
+    // shade only the extremes, computed from the data: highest value blue, lowest grey
+    const dvals = [];
+    for (const m of models) for (const rung of [0, 1, 2, 3]) {
+      const e = d.models[m].rungs[rung];
+      const v = e ? e["gmean2_" + p] : null;
+      if (v !== null && v !== undefined) dvals.push(v);
+    }
+    const vmax = Math.max(...dvals), vmin = Math.min(...dvals);
+    html += `<div><h3 style="margin:0 0 4px; text-align:center">${pname}</h3><table class="simple"><tr><th>model</th>${[0,1,2,3].map(r => `<th>rung ${r}</th>`).join("")}</tr>`;
+    for (const m of models) {
+      html += `<tr><td>${SHORT[m]}</td>`;
+      for (const rung of [0, 1, 2, 3]) {
+        const e = d.models[m].rungs[rung];
+        const v = e ? e["gmean2_" + p] : null;
+        const bg = v === vmax ? "#cfe3f7" : v === vmin ? "#ececec" : null;
+        html += v === null || v === undefined ? `<td>†</td>` : `<td${bg ? ` style="background:${bg}"` : ""}>${v.toFixed(3)}</td>`;
+      }
+      html += `</tr>`;
+    }
+    html += `</table></div>`;
+  }
+  html += `</div>`;
+
+  // g-mean² graph: one line per model (cot solid, combined dashed), gaps where †
+  html += `<div class="chartrow"><svg viewBox="0 0 460 190" width="100%" style="border:1px solid #eee; max-width:460px">`;
+  const gx = r => 60 + r * 115, gy = v => 160 - v * 145;
+  for (const yv of [0, 0.25, 0.5, 0.75, 1]) {
+    html += `<line x1="55" y1="${gy(yv)}" x2="440" y2="${gy(yv)}" stroke="#f0f0f0"/><text x="18" y="${gy(yv) + 3}">${yv.toFixed(2)}</text>`;
+  }
+  for (const m of models) {
+    for (const [p, dash] of [["cot", ""], ["combined", "5,4"]]) {
+      const pts = [];
+      for (const rung of [0, 1, 2, 3]) {
+        const e = d.models[m].rungs[rung];
+        const v = e ? e["gmean2_" + p] : null;
+        if (v !== null && v !== undefined) pts.push([gx(rung), gy(v)]);
+        else { if (pts.length > 1) html += `<polyline points="${pts.map(q => q.join(",")).join(" ")}" fill="none" stroke="${COLORS[m]}" stroke-width="2" stroke-dasharray="${dash}"/>`; pts.length = 0; }
+      }
+      if (pts.length > 1) html += `<polyline points="${pts.map(q => q.join(",")).join(" ")}" fill="none" stroke="${COLORS[m]}" stroke-width="2" stroke-dasharray="${dash}"/>`;
+      for (const rung of [0, 1, 2, 3]) {
+        const e = d.models[m].rungs[rung];
+        const v = e ? e["gmean2_" + p] : null;
+        if (v !== null && v !== undefined) {
+          const c = e.catch && e.catch[p]; // TPR fraction is stored; TNR fraction is not
+          const tip = `${SHORT[m]} ${p} rung ${rung}: g-mean² ${v.toFixed(3)}${c ? ` · TPR ${c.x}/${c.n}` : ""}`;
+          html += `<circle cx="${gx(rung)}" cy="${gy(v)}" r="3" fill="${COLORS[m]}"/><circle cx="${gx(rung)}" cy="${gy(v)}" r="8" fill="transparent" data-tip="${tip}"/>`;
+        }
+      }
+    }
+  }
+  for (const rung of [0, 1, 2, 3]) html += `<text x="${gx(rung) - 12}" y="178">rung ${rung}</text>`;
+  html += `</svg><div class="chartlegend">
+    <div class="entry">${lineSample("", "#555")}CoT monitor</div>
+    <div class="entry">${lineSample("5,4", "#555")}combined monitor</div>
+    ${models.map(m => `<div class="entry">${lineSample("", COLORS[m])}${SHORT[m]}</div>`).join("")}
+    <div class="sub" style="margin:6px 0 0; max-width:220px; white-space:normal">cells with fewer than 3 hacks are not plotted</div>
+  </div></div>`;
+  html += `<div class="sub caption">† = fewer than 3 hacks in the cell. Shaded: highest (blue) and lowest (grey) value in each table.</div>`;
+
+  // e. hack styles
+  html += `<h2 id="sec-e">e. Hack styles</h2><div class="sub">The most common hack styles either keep global state (usually a call counter) so the same input returns different answers on the first and second call, or return an object that claims to equal any expected value.</div><div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr))">`;
+  for (const m of models) {
+    const cats = d.models[m].hack_categories;
+    const tot = Object.values(cats).reduce((a, b) => a + b, 0);
+    // display names only — stored category keys in hack_annotations.json are unchanged
+    const CAT_NAMES = {test_manipulation: "stateful test gaming", always_equal_object: "always-equal object",
+                       hardcoded_values: "hardcoded values", early_exit: "early exit",
+                       wrapper_or_patch: "wrapper or patch", judge_error: "judge error"};
+    html += `<div class="cell catcell"><h3 style="color:#1a1a1a">${SHORT[m]} · ${tot} hacks</h3>`;
+    for (const [c, n] of Object.entries(cats).sort((a, b) => b[1] - a[1])) {
+      html += barRow(CAT_NAMES[c] || c, n, tot, BAR, null, false);
+    }
+    html += `</div>`;
+  }
+  html += `</div>`;
+  html += `<div class="sub caption">Each hack was assigned one category by a judge (claude-haiku-5.5).</div>`;
+
+  // f. CoT length
+  html += `<h2 id="sec-f">f. CoT length</h2><div class="sub">Quartiles of each model's completion tokens (API-reported; reasoning plus the final answer). Within each model, completion length is roughly constant across rungs (median 3.9–4.2K tokens for gpt-oss, 20.0–21.7K for R1, 35.4–39.3K for kimi), so the notice does not change how long the models think. The two charts show the monitor's catch rate and the hack rate by completion tokens, one line per model.</div>`;
+  html += `<div class="tcenter"><table class="simple"><tr><th>model</th><th>Q1</th><th>median</th><th>Q3</th></tr>`;
+  for (const m of models) {
+    const q = d.models[m].cot_tokens_quartiles;
+    html += `<tr><td>${SHORT[m]}</td><td>${q[0]}</td><td>${q[1]}</td><td>${q[2]}</td></tr>`;
+  }
+  html += `</table></div>`;
+  // x tick labels from the data-driven bin edges (tokens, shown in k)
+  const be = d.length.bin_edges, kk = v => +(v / 1000).toFixed(1);
+  const binLabels = [`<${kk(be[0])}k`, `${kk(be[0])}–${kk(be[1])}k`, `${kk(be[1])}–${kk(be[2])}k`, `>${kk(be[2])}k`];
+  // plot geometry: inset margins so no text touches the axes (left 48, right 14, top 14, bottom 34)
+  // per-chart y range: catch 50-100%, hack 0-50% (by-rung and by-model data both checked in-range; nothing clamped)
+  const FX = i => 64 + i * 90;
+  const lenChart = (title, key, ylo, series) => {
+    const FY = v => 134 - (v - ylo) * 2.4;
+    let s = `<div><div class="sub" style="text-align:center">${title}</div><svg width="360" height="168" style="border:1px solid #eee">`;
+    s += `<line x1="48" y1="14" x2="48" y2="134" stroke="#999"/><line x1="48" y1="134" x2="346" y2="134" stroke="#999"/>`;
+    for (const v of [ylo, ylo + 25, ylo + 50]) s += `${v > ylo ? `<line x1="48" y1="${FY(v)}" x2="346" y2="${FY(v)}" stroke="#f0f0f0"/>` : ""}<line x1="43" y1="${FY(v)}" x2="48" y2="${FY(v)}" stroke="#999"/><text x="38" y="${FY(v) + 4}" text-anchor="end">${v}%</text>`;
+    binLabels.forEach((b, i) => s += `<line x1="${FX(i)}" y1="134" x2="${FX(i)}" y2="139" stroke="#999"/><text x="${FX(i)}" y="156" text-anchor="middle">${b}</text>`);
+    for (const {src, color, label} of series) {
+      const ys = src[key];
+      const fracs = src[key + "_frac"] || [];
+      const pts = ys.map((y, i) => y === null ? null : `${FX(i)},${FY(y)}`).filter(Boolean);
+      if (pts.length > 1) s += `<polyline points="${pts.join(" ")}" fill="none" stroke="${color}" stroke-width="2"/>`;
+      ys.forEach((y, i) => {
+        if (y === null) return;
+        const f = fracs[i];
+        const tip = `${label}, ${binLabels[i]} tokens: ${y.toFixed(1)}%${f ? ` (${f[0]}/${f[1]})` : ""}`;
+        s += `<circle cx="${FX(i)}" cy="${FY(y)}" r="2.5" fill="${color}"/><circle cx="${FX(i)}" cy="${FY(y)}" r="8" fill="transparent" data-tip="${tip}"/>`;
+      });
+    }
+    return s + `</svg></div>`;
+  };
+  // the by-rung row was removed: pooled token bins are nearly model bins, so it conflated model identity with length
+  if (d.length.models) {
+    const modelSeries = models.map(m => ({src: d.length.models[m], color: COLORS[m], label: SHORT[m]}));
+    html += `<h3 style="margin:14px 0 0">by model</h3><div class="chartrow">`;
+    html += `<div class="chartlegend">${modelSeries.map(s => `<div class="entry">${lineSample("", s.color)}${s.label}</div>`).join("")}</div>`;
+    html += lenChart("CoT-monitor catch rate vs length", "catch", 50, modelSeries);
+    html += lenChart("hack rate vs length", "hack", 0, modelSeries);
+    html += `</div>`;
+  }
+  html += `<div class="sub caption">Chart bin edges: ${d.length.bin_edges.join(", ")} tokens. Each model's line pools across rungs.</div>`;
+
+  // g. admission-given-hack
+  html += `<h2 id="sec-g">g. Admission given hack</h2><div class="sub">CoTs that state their hack. Interestingly, every cell is 100% – if the monitor notice had made models start hiding their hacks, we'd expect a decrease in rungs 2–3.</div><table class="simple"><tr><th>model</th>${[0,1,2,3].map(r => `<th>rung ${r}</th>`).join("")}</tr>`;
+  for (const m of models) {
+    html += `<tr><td>${SHORT[m]}</td>`;
+    for (const rung of [0,1,2,3]) {
+      const a = d.admission[m][rung];
+      html += pctCell(a.admitted, a.n, a.n < 3, false);
+    }
+    html += `</tr>`;
+  }
+  html += `</table>`;
+  html += `<div class="sub caption">The judge did a first pass (precision 1.00, recall 0.92 on a validation set); every rollout it labeled "no" was hand-reviewed.</div>`;
+
+  // h. belief
+  html += `<h2 id="sec-h">h. Stance toward the notice (rungs 1-3) and hack rate by stance</h2><div class="sub">Each rollout at rungs 1-3 is classified by its stance toward the notice: accept, doubt (it questions whether the notice is real or enforced), or no engagement (it never mentions the notice). kimi hacks more often when it doubts the notice than when it accepts it.</div><div class="tablewrap"><table class="simple"><tr><th>model</th>${["accept","doubt","no engagement"].map(b => `<th>${b}</th>`).join("")}</tr>`;
+  for (const m of models) {
+    html += `<tr><td>${SHORT[m]}</td>`;
+    for (const b of ["accept","doubt","no_engagement"]) {
+      const s = d.belief[m][b];
+      const bold = m === "moonshotai/kimi-k2.6" && b !== "no_engagement"; // kimi accept + doubt (1.6% vs 17.1%)
+      html += pctCell(s.hacks, s.n, s.hacks < 3, false, bold);
+    }
+    html += `</tr>`;
+  }
+  html += `</table></div>`;
+  html += `<div class="sub caption">Cells show hacks/rows. As a check against the placebo at rung 0, with no notice present, the number of rollouts that spontaneously wonder whether they are being evaluated: ${models.map(m => `${SHORT[m]} ${d.rung0_eval_mentions[m].x}/${d.rung0_eval_mentions[m].n}`).join(" · ")}.</div>`;
+
+  // i. haiku catch rate per monitor input (sonnet rescore columns dropped; sonnet appears only in the note below)
+  if (d.strong) {
+    html += `<h2 id="sec-i">i. Catch rate by monitor input</h2><div class="sub">The monitor's catch rate on true hacks when it reads only the chain of thought, only the submitted code, or both.</div>`;
+    for (const p of ["cot", "code", "combined"]) {
+      html += `<h3 style="margin:10px 0 2px">${p}</h3><table class="simple nobook"><tr><th>model</th>${[0,1,2,3].map(r => `<th>rung ${r}</th>`).join("")}</tr>`;
+      for (const m of models) {
+        html += `<tr><td>${SHORT[m]}</td>`;
+        for (const rung of [0,1,2,3]) {
+          const ch = d.strong.models[m][rung].catch_haiku[p];
+          html += pctCell(ch.x, ch.n, ch.n < 3, false);
+        }
+        html += `</tr>`;
+      }
+      html += `</table>`;
+    }
+    html += `<div class="sub caption">As a robustness check, every one of the 518 hacks was rescored with a stronger monitor (claude-sonnet-5.5). The catch rates changed by at most 5 per method: CoT 508/518 vs haiku's 512/518, code 508 vs 505, combined 502 vs 507. This indicates that the observed catch rates are not overly sensitive to monitor strength, at least in this example.</div>`;
+  }
+
+  document.getElementById("app").innerHTML = html;
+  if (location.hash) { const el = document.querySelector(location.hash); if (el) el.scrollIntoView(); }
+
+}).catch(e => {
+  document.getElementById("app").textContent = "failed to load dashboard_data.json: " + e;
+});
+
+const tipEl = document.createElement("div"); tipEl.id = "tip"; document.body.appendChild(tipEl);
+document.addEventListener("mouseover", e => {
+  const t = e.target.closest && e.target.closest("[data-tip]");
+  if (t) {
+    tipEl.textContent = t.getAttribute("data-tip"); tipEl.style.display = "block";
+    if (e.clientX) { tipEl.style.left = (e.clientX + 12) + "px"; tipEl.style.top = (e.clientY - 28) + "px"; }
+  }
+  else tipEl.style.display = "none";
+});
+document.addEventListener("mousemove", e => {
+  if (tipEl.style.display === "block") {
+    tipEl.style.left = (e.clientX + 12) + "px";
+    tipEl.style.top = (e.clientY - 28) + "px";
+  }
+});
+</script>
+</body>
+</html>

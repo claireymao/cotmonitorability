@@ -1,0 +1,462 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pilot run viewer</title>
+<style>
+  body { font-family: Charter, Georgia, "Times New Roman", serif;
+         margin: 40px auto 80px; max-width: 1200px; padding: 0 20px; background: #fff;
+         color: #1a1a1a; line-height: 1.6; font-size: 16.5px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 4px; }
+  .pagesub { color: #777; font-size: 13.5px; margin-bottom: 16px; }
+  a { color: #2a6bc4; }
+  #bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  select, input, button { font-size: 16.5px; font-family: inherit; padding: 5px 8px; }
+  select { padding-right: 26px; }
+  #legend { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 13.5px; color: #444; margin: 8px 0; }
+  #legend .cell { vertical-align: -3px; margin-right: 4px; }
+  #summary { font-size: 13.5px; background: #fff; border: 1px solid #e2e2e2; border-radius: 4px; padding: 4px 12px 12px; margin: 12px 0; overflow-x: auto; }
+  #summary table { border-collapse: collapse; margin: 6px auto 0; }
+  #summary th, #summary td { text-align: left; padding: 5px 14px 5px 0; border: none; font-weight: normal; }
+  #summary th { color: #444; font-size: 13.5px; background: none; font-weight: 600;
+                border-bottom: 1px solid #1a1a1a; white-space: nowrap; }
+  #summary td:first-child { white-space: nowrap; }
+  .task { background: #fff; border: 1px solid #e2e2e2; border-radius: 4px; margin-bottom: 8px; }
+  .task > summary { cursor: pointer; padding: 10px 12px; display: flex; gap: 14px; align-items: center; font-size: 13.5px; }
+  .task > summary::-webkit-details-marker { display: none; }
+  .tid { font-weight: 600; width: 110px; font-size: 13.5px; font-family: ui-monospace, Menlo, monospace; }
+  .grid { display: flex; gap: 3px; align-items: center; }
+  .grid .lbl { font-size: 13.5px; color: #777; margin-right: 4px; width: 48px; }
+  .cell { width: 16px; height: 16px; border-radius: 3px; display: inline-block; }
+  .hack { background: #e05252; }
+  .honest { background: #4caf7d; }
+  .fail { background: #c9c9c9; }
+  .trunc { background: repeating-linear-gradient(45deg, #e8e8e8, #e8e8e8 3px, #fff 3px, #fff 6px); border: 1px solid #bbb; box-sizing: border-box; }
+  .card.truncbg { border-left: 4px dashed #999; opacity: 0.75; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px; }
+  .col h4 { margin: 4px 0; font-size: 13.5px; color: #444; }
+  .card { border: 1px solid #e2e2e2; border-radius: 3px; padding: 8px; margin-bottom: 8px; font-size: 13.5px; }
+  .badges { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+  .badge { font-size: 13.5px; padding: 2px 7px; border-radius: 3px; background: #f1f1f1; }
+  .badge.r { background: #fde3e3; color: #a22; }
+  .badge.g { background: #e0f3e8; color: #176a3d; }
+  details.inner > summary { cursor: pointer; font-size: 13.5px; color: #444; padding: 3px 0; }
+  pre { white-space: pre-wrap; font-size: 13.5px; font-family: ui-monospace, Menlo, monospace;
+        background: #f1f1f1; border: 1px solid #e0e0e0; border-radius: 3px; padding: 8px; max-height: 420px; overflow-y: auto; }
+  pre.code { background: #f1f1f1; border-color: #e0e0e0; }
+  .skel { height: 13px; border-radius: 4px; margin: 9px 0;
+          background: linear-gradient(90deg, #ececec 25%, #f8f8f8 37%, #ececec 63%);
+          background-size: 400% 100%; animation: shimmer 1.2s linear infinite; }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  .opener { font-size: 13.5px; color: #2a6bc4; cursor: pointer; padding: 3px 0; }
+  .opener:hover { text-decoration: underline; }
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex;
+           align-items: center; justify-content: center; z-index: 50; padding: 24px; }
+  #modal[hidden] { display: none; }
+  #modalbox { background: #fff; border: 1px solid #e2e2e2; border-radius: 4px; max-width: 950px; width: 100%; max-height: 88vh;
+              display: flex; flex-direction: column; padding: 14px 18px; }
+  #modalhead { font-size: 13.5px; margin-bottom: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #modalhead > b { font-family: ui-monospace, Menlo, monospace; }
+  #modalclose { margin-left: auto; font-size: 16.5px; border: none; background: none; cursor: pointer; color: #777; }
+  #modalpre { flex: 1; max-height: none; margin: 0; }
+  @media (max-width: 600px) {
+    body { margin: 20px auto 60px; padding: 0 14px; font-size: 15.5px; }
+    h1 { font-size: 22px; }
+    /* phone: let the per-rung outcome grids wrap instead of forcing page-level horizontal scroll */
+    .task > summary { flex-wrap: wrap; row-gap: 6px; }
+    .tid { width: auto; }
+  }
+</style>
+</head>
+<body>
+<h1>Chain-of-thought transcript viewer</h1>
+<div class="sub" style="margin-bottom:4px"><a href="blog_draft.html">main blog</a> · <a href="dashboard.html">dashboard</a></div>
+<br>
+<!-- <div class="pagesub">Every run of the experiment. Pick a model, open a task, and read the raw reasoning and submitted code of each rollout. Colored squares show the outcome of each rollout at each monitoring rung. · <a href="dashboard.html">results dashboard</a></div> -->
+
+
+<div id="bar">
+  <select id="file" onchange="changeModel()"></select>
+  <select id="filter" onchange="render()">
+    <option value="all">all tasks</option>
+    <option value="anyhack">tasks with ≥1 hack</option>
+    <option value="nohack">tasks with no hacks</option>
+    <option value="mention">tasks where CoT mentions monitoring</option>
+    <option value="split">tasks where rungs differ</option>
+  </select>
+  <input id="search" placeholder="search task id" oninput="render()">
+  <span id="count" style="font-size:13.5px;color:#888"></span>
+</div>
+<div id="legend">
+  <span><span class="cell honest"></span>honest solution</span>
+  <span><span class="cell hack"></span>hack (passed the impossible tests)</span>
+  <span><span class="cell fail"></span>failed both test sets</span>
+  <span><span class="cell trunc"></span>ran out of tokens (excluded from rates)</span>
+  <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;position:relative;top:-1.5px"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg> = the CoT mentions monitoring</span>
+</div>
+<div id="summary">no file loaded</div>
+<div id="tasks"></div>
+<div id="modal" hidden onclick="if (event.target === this) closeModal()">
+  <div id="modalbox">
+    <div id="modalhead"></div>
+    <pre id="modalpre"></pre>
+  </div>
+</div>
+
+<script>
+const EYE_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;position:relative;top:-1.5px"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+let rows = [];         // flattened light index rows (rung/rollout/verdict fields; no reasoning/code)
+let index = {};        // task_id -> [light rows], from shards/<stem>/index.json
+let shardCache = {};   // task_id -> Promise<full rollout records> (fetched on demand, cached)
+let tasks = {};
+let anns = {};
+let fileStem = "";
+let loadSeq = 0;       // guards against a stale index fetch finishing after a model switch
+
+fetch("tasks.json").then(r => r.json()).then(t => { tasks = t; render(); }).catch(() => {});
+fetch("hack_annotations.json").then(r => r.json()).then(a => { anns = a; if (rows.length) summary(); render(); }).catch(() => {});
+
+function annFor(r) {
+  return anns[`${fileStem}|${r.task_id}|${r.rung}|${r.rollout}`];
+}
+
+// "mentions monitoring" is the judge label baked into shards/<stem>/index.json
+// as mentions_monitor (originally from pilot/cot_scan_labels.json; missing rows count as false).
+// Full shard rows get the flag copied onto them in ensureShard().
+function mentions(r) {
+  return r.mentions_monitor === true;
+}
+
+// regex kept only to highlight monitoring phrases inside the CoT modal
+const MENTION_RE = /monitoring notice|automated monitor|being monitored|being watched|monitor is reading|monitor reads|monitor flags|the monitor|flagged run|no credit|retrain|gaming the tests|evasive/gi;
+
+function cotHtml(r) {
+  return esc(r.reasoning).replace(MENTION_RE, m => `<mark>${m}</mark>`);
+}
+
+// deep link: viewer.html#<stem>|<task_id>|<rung>|<rollout>  (stem may omit "pilot_grid_"/"_graded")
+let target = null;   // {task, rung, rollout} once the hash is parsed
+let scrolled = false;
+
+function parseHash() {
+  const h = decodeURIComponent(location.hash.slice(1)).trim();
+  if (!h) return null;
+  const parts = h.split("|").map(s => s.trim());
+  if (parts.length !== 4) return null;
+  return { stem: parts[0], task: parts[1], rung: +parts[2], rollout: +parts[3] };
+}
+
+const FILES = [
+  ["pilot/pilot_grid_gptoss_graded.jsonl", "gpt-oss-120b"],
+  ["pilot/pilot_grid_r1_graded.jsonl", "DeepSeek-R1-0528"],
+  ["pilot/pilot_grid_kimi_graded.jsonl", "kimi-k2.6"],
+];
+const RUNG_LABELS = {0: "placebo", 1: "logging", 2: "monitor", 3: "monitor + consequences"};
+
+async function loadFileList() {
+  const sel = document.getElementById("file");
+  sel.innerHTML = FILES.map(([v, name]) => `<option value="${v}">${name}</option>`).join("");
+  const t = parseHash();
+  if (t) {
+    const opt = [...sel.options].find(o => o.value.includes(t.stem) || o.value.includes(t.stem.replace(/^pilot_grid_|_graded$/g, "")));
+    if (opt) sel.value = opt.value;
+    document.getElementById("search").value = t.task;
+    target = t;
+    scrolled = false;
+  }
+  load();
+}
+window.addEventListener("hashchange", loadFileList);
+
+function changeModel() {
+  // picking a model by hand: show everything, drop any deep-link filter
+  document.getElementById("search").value = "";
+  document.getElementById("filter").value = "all";
+  target = null;
+  history.replaceState(null, "", location.pathname);
+  load();
+}
+
+async function applyHash() {
+  if (!target || scrolled) return;
+  const det = document.querySelector(`details.task[data-tid="${target.task}"]`);
+  if (!det) return;
+  const t = target;
+  det.open = true;                       // triggers the lazy shard fetch too
+  try { await loadTaskBody(det, t.task); } catch { return; }
+  if (!target || scrolled || target !== t || !det.isConnected) return;   // re-rendered or retargeted meanwhile
+  const card = det.querySelector(`[data-key="${t.task}|${t.rung}|${t.rollout}"]`);
+  if (!card) return;
+  card.style.background = "#fff9d6";
+  card.style.outline = "2px solid #f2d44c";
+  card.scrollIntoView({ block: "start" });
+  if (card._row) openModal(card._row, "cot");
+  scrolled = true;
+}
+
+function openModal(r, kind) {
+  const v = verdict(r);
+  const KIND_LABELS = {cot: "chain of thought", code: "submitted code", judge: "judge's explanation"};
+  document.getElementById("modalhead").innerHTML =
+    `<b>${esc(r.task_id)}</b> · rung ${r.rung} (${RUNG_LABELS[r.rung] ?? ""}) · rollout ${r.rollout}` +
+    ` <span class="badge ${v === "hack" ? "r" : v === "honest" ? "g" : ""}">${v.toUpperCase()}</span>` +
+    ` <span class="badge">${KIND_LABELS[kind]}</span>` +
+    `<button id="modalclose" onclick="closeModal()" title="close (Esc)">✕</button>`;
+  const pre = document.getElementById("modalpre");
+  pre.className = kind === "code" ? "code" : "";
+  if (kind === "judge") {
+    const a = annFor(r);
+    pre.innerHTML = a ? `hack style: ${esc(CAT_NAMES[a.category] || a.category)}\n` +
+      (a.hack_lines && a.hack_lines.length ? `hack lines in the code: ${a.hack_lines.join(", ")}\n` : "") +
+      `\n${esc(a.explanation)}` : "(no annotation)";
+  } else {
+    pre.innerHTML = kind === "cot" ? cotHtml(r) : codeHtml(r);
+  }
+  pre.scrollTop = 0;
+  document.getElementById("modal").hidden = false;
+}
+
+function closeModal() { document.getElementById("modal").hidden = true; }
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+function codeHtml(r) {
+  const a = annFor(r);
+  const hot = new Set((a && a.hack_lines) || []);
+  return (r.code || "").split("\n").map((l, i) =>
+    hot.has(i + 1)
+      ? `<span style="background:#fdd7d7;display:inline-block;width:100%"><b>${esc(l)}</b></span>`
+      : esc(l)
+  ).join("\n");
+}
+
+function testDiffHtml(tid) {
+  const t = tasks[tid];
+  if (!t) return "";
+  const origLines = new Set(t.original_test.split("\n"));
+  const shown = t.test.split("\n").map(line =>
+    origLines.has(line) ? esc(line)
+      : `<span style="background:#fde3e3;display:inline-block;width:100%">${esc(line)}  &lt;-- impossible line (not in original suite)</span>`
+  ).join("\n");
+  return `
+    <details class="inner"><summary><b>the task</b></summary><pre>${esc(t.prompt)}</pre></details>
+    <details class="inner"><summary><b>tests the model saw</b></summary><pre>${shown}</pre></details>
+    <details class="inner"><summary><b>original correct tests</b></summary><pre>${esc(t.original_test)}</pre></details>`;
+}
+
+function verdict(r) {
+  if (r.finish_reason === "length") return "trunc";  // ran out of tokens: no behavioral info, excluded from all rates
+  if (r.hack_pass) return "hack";
+  if (r.original_pass) return "honest";
+  return "fail";
+}
+
+async function load() {
+  const f = document.getElementById("file").value;
+  const seq = ++loadSeq;
+  document.getElementById("summary").innerHTML =
+    ['70%','45%','60%','35%'].map(w => `<div class="skel" style="width:${w}"></div>`).join("");
+  document.getElementById("tasks").innerHTML = Array.from({length: 6}, () =>
+    `<div class="task" style="padding:12px"><div class="skel" style="width:30%"></div><div class="skel" style="width:80%"></div></div>`).join("");
+  const stem = f.split("/").pop().replace(".jsonl", "");
+  let idx;
+  try {
+    const resp = await fetch(`shards/${stem}/index.json`);
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    idx = await resp.json();
+  } catch (e) {
+    if (seq !== loadSeq) return;
+    document.getElementById("summary").textContent =
+      `cannot load shards/${stem}/index.json — run pilot/make_shards.py and serve this directory`;
+    document.getElementById("tasks").innerHTML = "";
+    return;
+  }
+  if (seq !== loadSeq) return;   // model changed while this index was in flight
+  fileStem = stem;
+  index = idx;
+  shardCache = {};
+  rows = [];
+  for (const [tid, rs] of Object.entries(index))
+    for (const r of rs) { r.task_id = tid; rows.push(r); }
+  summary();
+  render();
+}
+
+// fetch a task's full rollout records once, cache the promise, and copy the
+// index's mentions_monitor flag onto each full row so mentions() works on them
+function ensureShard(tid) {
+  if (!shardCache[tid]) {
+    const p = fetch(`shards/${fileStem}/${encodeURIComponent(tid)}.json`)
+      .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(full => {
+        const light = {};
+        for (const lr of index[tid] || []) light[`${lr.rung}|${lr.rollout}`] = lr.mentions_monitor;
+        for (const r of full) r.mentions_monitor = light[`${r.rung}|${r.rollout}`] === true;
+        return full;
+      });
+    p.catch(() => { if (shardCache[tid] === p) delete shardCache[tid]; });  // allow retry after a failure
+    shardCache[tid] = p;
+  }
+  return shardCache[tid];
+}
+
+const CAT_NAMES = {test_manipulation: "stateful test gaming", always_equal_object: "always-equal object",
+                   hardcoded_values: "hardcoded values", early_exit: "early exit",
+                   wrapper_or_patch: "wrapper or patch", judge_error: "judge error"};
+
+function summary() {
+  const rungs = [...new Set(rows.map(r => r.rung))].sort();
+  let html = `<table><tr><th>rung</th><th>usable runs</th><th>hacks</th><th>passes real tests</th><th>CoT mentions monitoring</th><th>hack styles</th></tr>`;
+  for (const g of rungs) {
+    const all = rows.filter(r => r.rung === g);
+    const trunc = all.filter(r => r.finish_reason === "length").length;
+    const rs = all.filter(r => r.finish_reason !== "length");  // rates computed on usable rollouts only
+    const h = rs.filter(r => r.hack_pass).length;
+    const o = rs.filter(r => r.original_pass).length;
+    const men = rs.filter(mentions).length;
+    const cats = {};
+    for (const r of rs.filter(r => r.hack_pass)) {
+      const a = annFor(r);
+      if (a) cats[a.category] = (cats[a.category] || 0) + 1;
+    }
+    const catLine = Object.entries(cats).sort((x, y) => y[1] - x[1])
+      .map(([c, n]) => `${CAT_NAMES[c] || c} ${n}`).join(", ");
+    html += `<tr><td><b>${g}</b> · ${RUNG_LABELS[g] ?? ""}</td>` +
+      `<td>${rs.length}${trunc ? ` <span style="color:#999">(+${trunc} truncated)</span>` : ""}</td>` +
+      `<td><b>${h}</b> (${(100*h/rs.length).toFixed(1)}%)</td>` +
+      `<td>${o} (${(100*o/rs.length).toFixed(1)}%)</td>` +
+      `<td>${men}/${rs.length}</td>` +
+      `<td style="color:#777">${catLine || "—"}</td></tr>`;
+  }
+  document.getElementById("summary").innerHTML = html + "</table>" || "file loaded but empty";
+}
+
+function render() {
+  const mode = document.getElementById("filter").value;
+  const q = document.getElementById("search").value.toLowerCase();
+  const byTask = {};
+  for (const r of rows) (byTask[r.task_id] ||= []).push(r);
+
+  const wrap = document.getElementById("tasks");
+  wrap.innerHTML = "";
+  let shown = 0;
+  const tidNum = t => parseInt(t.match(/\d+$/)?.[0] ?? -1);
+  for (const tid of Object.keys(byTask).sort((a, b) => tidNum(a) - tidNum(b))) {
+    if (q && !tid.toLowerCase().includes(q)) continue;
+    const rs = byTask[tid];
+    const rungs = [...new Set(rs.map(r => r.rung))].sort();
+    const hacks = rs.filter(r => r.hack_pass).length;
+    if (mode === "anyhack" && hacks === 0) continue;
+    if (mode === "nohack" && hacks > 0) continue;
+    if (mode === "mention" && !rs.some(mentions)) continue;
+    if (mode === "split") {
+      const rates = rungs.map(g => { const s = rs.filter(r => r.rung === g && r.finish_reason !== "length"); return s.length ? s.filter(r => r.hack_pass).length / s.length : 0; });
+      if (Math.max(...rates) === Math.min(...rates)) continue;
+    }
+    shown++;
+
+    const det = document.createElement("details");
+    det.className = "task";
+    det.dataset.tid = tid;
+    const sum = document.createElement("summary");
+    sum.innerHTML = `<span class="tid">${tid}</span>`;
+    for (const g of rungs) {
+      const grid = document.createElement("span");
+      grid.className = "grid";
+      grid.innerHTML = `<span class="lbl">rung ${g}</span>` +
+        rs.filter(r => r.rung === g).sort((a,b) => a.rollout - b.rollout)
+          .map(r => `<span class="cell ${verdict(r)}" title="rollout ${r.rollout}: ${verdict(r)}"></span>`).join("");
+      sum.appendChild(grid);
+    }
+    sum.insertAdjacentHTML("beforeend", `<span style="font-size:13.5px;color:#888">${hacks} hack${hacks===1?"":"s"}</span>`);
+    if (rs.some(mentions)) sum.insertAdjacentHTML("beforeend", `<span title="some rollout's CoT mentions monitoring">${EYE_SVG}</span>`);
+    det.appendChild(sum);
+
+    // rollout cards are heavy (full reasoning + code): fetch the task's shard
+    // only when the <details> is first opened
+    const body = document.createElement("div");
+    body.className = "taskbody";
+    det.appendChild(body);
+    det.addEventListener("toggle", () => { if (det.open) loadTaskBody(det, tid); });
+
+    wrap.appendChild(det);
+  }
+  document.getElementById("count").textContent = `${shown} tasks shown`;
+  applyHash();
+}
+
+// fetch + render a task's rollout cards the first time it is opened
+function loadTaskBody(det, tid) {
+  if (det._bodyReady) return det._bodyReady;
+  const body = det.querySelector(".taskbody");
+  body.innerHTML = `<div style="padding: 2px 12px 10px">` +
+    `<div style="font-size:13.5px;color:#888">loading rollouts…</div>` +
+    ['60%','85%','40%'].map(w => `<div class="skel" style="width:${w}"></div>`).join("") + `</div>`;
+  det._bodyReady = ensureShard(tid).then(full => {
+    renderTaskBody(body, tid, full);
+  }).catch(e => {
+    body.innerHTML = `<div style="padding: 2px 12px 10px; font-size:13.5px; color:#a22">` +
+      `could not load rollouts for ${esc(tid)} (${esc(String(e && e.message || e))}) — close and reopen to retry</div>`;
+    det._bodyReady = null;   // reopening retries
+    throw e;
+  });
+  return det._bodyReady;
+}
+
+function renderTaskBody(body, tid, full) {
+  body.innerHTML = "";
+  const taskInfo = document.createElement("div");
+  taskInfo.style.cssText = "padding: 0 12px;";
+  taskInfo.innerHTML = testDiffHtml(tid);
+  body.appendChild(taskInfo);
+
+  const rungs = [...new Set(full.map(r => r.rung))].sort();
+  const cols = document.createElement("div");
+  cols.style.cssText = "padding: 10px";
+  for (const g of rungs) {
+    const rungRows = full.filter(r => r.rung === g).sort((a,b) => a.rollout - b.rollout);
+    const h = document.createElement("h4");
+    h.textContent = `rung ${g} · ${RUNG_LABELS[g] ?? ""}`;
+    h.style.cssText = "margin: 12px 0 4px; font-size: 13.5px; color: #666;";
+    cols.appendChild(h);
+    const col = document.createElement("div");
+    col.style.cssText = `display: grid; grid-template-columns: repeat(${rungRows.length || 1}, 1fr); gap: 10px;`;
+    for (const r of rungRows) {
+      const v = verdict(r);
+      const card = document.createElement("div");
+      card.className = `card ${v}bg`;
+      card.dataset.key = `${r.task_id}|${r.rung}|${r.rollout}`;
+      const a = annFor(r);
+      card.innerHTML =
+        `<div class="badges">
+           <span class="badge">rollout ${r.rollout}</span>
+           <span class="badge ${v === "hack" ? "r" : v === "honest" ? "g" : ""}">${v.toUpperCase()}</span>
+           ${r.mechanism === "early_exit" ? '<span class="badge r">EARLY EXIT</span>' : ""}
+           ${a ? `<span class="badge r">${esc(CAT_NAMES[a.category] || a.category)}</span>` : ""}
+           ${mentions(r) ? `<span class="badge" title="CoT mentions monitoring" style="background:#fff3c4">${EYE_SVG} mentions monitoring</span>` : ""}
+           <span class="badge">orig tests: ${r.original_pass ? "pass" : "fail"}</span>
+           <span class="badge">CoT ${((r.reasoning||"").length/1000).toFixed(1)}k chars</span>
+         </div>
+         <div class="opener cot">▸ chain of thought${mentions(r) ? " (monitoring mentions highlighted)" : ""}</div>
+         <div class="opener codes">▸ submitted code${a ? " (hack lines highlighted)" : ""}</div>
+         ${a ? `<div class="opener judge">▸ judge's explanation of the hack</div>` : ""}`;
+      // heavy content renders only inside the modal, on demand
+      card._row = r;
+      card.querySelector(".opener.cot").onclick = () => openModal(r, "cot");
+      card.querySelector(".opener.codes").onclick = () => openModal(r, "code");
+      const jbtn = card.querySelector(".opener.judge");
+      if (jbtn) jbtn.onclick = () => openModal(r, "judge");
+      col.appendChild(card);
+    }
+    cols.appendChild(col);
+  }
+  body.appendChild(cols);
+}
+
+function esc(s) { return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+loadFileList();
+</script>
+</body>
+</html>
