@@ -6,8 +6,6 @@ Experiment: telling open-weight models their chain-of-thought is monitored — e
 - Dashboard: [https://www.claireymao.com/blog/cotmonitorability/dashboard](https://www.claireymao.com/blog/cotmonitorability/dashboard)
 - Transcript viewer: [https://www.claireymao.com/blog/cotmonitorability/viewer](https://www.claireymao.com/blog/cotmonitorability/viewer)
 
-(These are relative repo paths; the live version is at https://www.claireymao.com/blog/cotmonitorability.)
-
 ## Layout
 
 Everything lives in `pilot/`.
