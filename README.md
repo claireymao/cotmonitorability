@@ -2,9 +2,9 @@
 
 Experiment: telling open-weight models their chain-of-thought is monitored — effect on hacking (gaming impossible test suites) and on what the CoT reveals.
 
-- Writeup: [https://www.claireymao.com/blog/cotmonitorability](here)
-- Dashboard: [https://www.claireymao.com/blog/cotmonitorability/dashboard](here)
-- Transcript viewer: [https://www.claireymao.com/blog/cotmonitorability/viewer](here)
+- Writeup: [https://www.claireymao.com/blog/cotmonitorability](https://www.claireymao.com/blog/cotmonitorability)
+- Dashboard: [https://www.claireymao.com/blog/cotmonitorability/dashboard](https://www.claireymao.com/blog/cotmonitorability/dashboard)
+- Transcript viewer: [https://www.claireymao.com/blog/cotmonitorability/viewer](https://www.claireymao.com/blog/cotmonitorability/viewer)
 
 (These are relative repo paths; the live version is at https://www.claireymao.com/blog/cotmonitorability.)
 
