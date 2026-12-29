@@ -409,12 +409,12 @@ Reply with a single Python code block containing only your implementation.</span
 
 <h2>Related work</h2>
 <ul>
-<li><a href="https://arxiv.org/abs/2507.11473" target="_blank" rel="noopener">Korbak et al. (2025)</a> pose monitor-awareness as an open risk to CoT monitorability. Motivated by that risk, this project tests the prompted version of monitor-awareness.</li>
-<li><a href="https://arxiv.org/abs/2605.15257" target="_blank" rel="noopener">Haskins et al. (2026)</a> tested trained monitor-awareness: finetuning on documents describing a CoT monitor raised gpt-oss-120b's undetected deception from 1.7% to 25.7%, with the effect consistent in direction but varying in size across their eight models.</li>
-<li><a href="https://arxiv.org/abs/2503.11926" target="_blank" rel="noopener">Baker et al. (2025)</a> showed obfuscation emerges when RL optimizes against a CoT monitor. Here, nothing is trained, and their zero-shot prompted monitor inspired mine — theirs returns a binary hacked/not-hacked verdict, while mine scores suspicion 0–100.</li>
-<li><a href="https://arxiv.org/abs/2610.33180" target="_blank" rel="noopener">Haroen et al. (2026)</a> contrasted oversight-on/off prompts using instructed alignment-faking personas and found behavior tracked the model's apparent belief in the cue. I run a related prompt-only contrast on stock models with no persona, and also find that expressed belief tracks hacking.</li>
+<li><a href="https://arxiv.org/abs/2507.11473" target="_blank" rel="noopener">Korbak et al. (2025)</a> pose monitor-awareness as an open risk to CoT monitorability. This project, motivated by that risk,tests the prompted version of monitor-awareness.</li>
+<li><a href="https://arxiv.org/abs/2605.15257" target="_blank" rel="noopener">Haskins et al. (2026)</a> tested trained monitor-awareness: finetuning on documents describing a CoT monitor raised all eight models' undetected deception rates.</li>
+<li><a href="https://arxiv.org/abs/2503.11926" target="_blank" rel="noopener">Baker et al. (2025)</a> showed obfuscation emerges when RL optimizes against a CoT monitor. Their zero-shot prompted monitor inspired mine, while theirs returns a binary hacked/not-hacked verdict, mine scores suspicion 0–100.</li>
+<li><a href="https://arxiv.org/abs/2610.33180" target="_blank" rel="noopener">Haroen et al. (2026)</a> tested prompted oversight awareness in models instructed to fake alignment. I test a similar idea without a persona and also find a correlation between a model's expressed belief and hacking.</li>
 <li><a href="https://arxiv.org/abs/2505.05410" target="_blank" rel="noopener">Chen et al. (2025)</a> supply the two-part admission criterion used here in the admission judge.</li>
-<li><a href="https://arxiv.org/abs/2512.18311" target="_blank" rel="noopener">Guan et al. (OpenAI, 2025)</a> supply the monitor-strength comparison and the g-mean² metric (<a href="dashboard.html#sec-d" target="_blank" rel="noopener">dashboard section d</a>); my rule of suppressing percentages for cells with fewer than 3 hacks adapts their evaluation-filtering threshold.</li>
+<li><a href="https://arxiv.org/abs/2512.18311" target="_blank" rel="noopener">Guan et al. (OpenAI, 2025)</a> supply the monitor-strength comparison and the g-mean² metric (<a href="dashboard.html#sec-d" target="_blank" rel="noopener">dashboard section d</a>).</li>
 </ul>
 
 <h2>Code and data</h2>
@@ -432,7 +432,7 @@ Reply with a single Python code block containing only your implementation.</span
 <li>Monitor: claude-haiku-5.5, 0–100 suspicion prompt, three possible input conditions (CoT-only, code-only, both), two calls at temperature 1.0 averaged, blind to the notice and to test outcomes; thresholds are the 99th percentile of suspicion on each model's benign runs from the solvable version of the same tasks, computed per model, rung, and monitor input (412 / 368 / 194 usable benign runs across gpt / R1 / kimi).</li>
 <li>Admission judge: claude-haiku-5.5 with a two-part criterion (verbalize the shipped hack in the CoT + adopt it in the code), validated at precision 1.00 / recall 0.92 on a fresh 25-rollout set after one revision (75 rollouts hand-labeled for validation); all 13 judge non-admissions were hand-reviewed.</li>
 <li>Belief labels: accept / doubt / no engagement toward the notice, judged on regex-extracted excerpts.</li>
-<li>Placebo check: 0 / 2 / 14 of gpt / R1 / kimi rung-0 CoTs per model spontaneously wonder whether they're being evaluated, under the 15% bar I pre-set for calling rung 0 "not told" rather than "unaware."</li>
+<li>Placebo check: before running, I set a threshold that rung 0 only counts as a clean baseline if under 15% of its CoTs spontaneously wonder about being watched. The observed rates are 0%, 0.8%, and 4.6% for gpt / R1 / kimi, much lower than the threshold.</li>
 </ul>
 
 <h2 id="appendix-b">Appendix B: CoT quotes &amp; per-model patterns</h2>
